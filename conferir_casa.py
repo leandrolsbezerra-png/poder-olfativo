@@ -34,14 +34,18 @@ def main():
         print(f"nenhuma marca com '{termo}' no nome.")
         return
 
+    # a coluna batch pode nao existir ainda num banco antigo
+    cols = {r[1] for r in cur.execute("PRAGMA table_info(perfumes)")}
+    campo_lote = ', batch' if 'batch' in cols else ''
+
     for m in marcas:
-        cur.execute("SELECT id, name, concentration, active, batch "
-                    "FROM perfumes WHERE brand_id=? ORDER BY name", (m['id'],))
+        cur.execute(f"SELECT id, name, concentration, active{campo_lote} "
+                    f"FROM perfumes WHERE brand_id=? ORDER BY name", (m['id'],))
         perfumes = cur.fetchall()
         print(f"\n=== marca {m['id']}: {m['name']}  ({len(perfumes)} perfume(s)) ===")
         for p in perfumes:
             inativo = '' if p['active'] else '  [INATIVO]'
-            lote = f"  lote={p['batch']}" if (p['batch'] or '') else ''
+            lote = f"  lote={p['batch']}" if (campo_lote and p['batch']) else ''
             print(f"  {p['id']:>4}  {p['name']!r}  ({p['concentration']}){lote}{inativo}")
 
     con.close()
