@@ -1166,6 +1166,10 @@ def labels_print():
     label_size = request.args.get('label_size', '80x45')
     show_price = request.args.get('show_price', '1')
     show_notes = request.args.get('show_notes', '1')
+    # tema do desenho de 19/11/2026, usado só no 45,7×25mm
+    tema = request.args.get('tema', 'noite')
+    if tema not in ('noite', 'dia'):
+        tema = 'noite'
     if not ids:
         flash('Selecione ao menos um perfume.','warning')
         return redirect(url_for('labels'))
@@ -1185,15 +1189,32 @@ def labels_print():
     # baixa a imagem uma vez só e reaproveita em todas as cópias.
     logo_b64 = url_for('static', filename='logo_sticker.png')
 
+    # No desenho de 19/11/2026 o frasco fica sobre o creme do arco. Na tela o
+    # CSS resolve com mix-blend-mode, mas o html2canvas (o "Salvar PDF") ignora
+    # blend mode e deixaria um retângulo branco no lugar do creme. Por isso
+    # existe a pasta perfume_photos_arco, com a foto já fundida no creme —
+    # gerada por gerar_fotos_arco.py. Se a versão fundida ainda não existir,
+    # usa a original: a etiqueta sai correta na tela e na impressão direta.
+    usa_arco = label_size == '45.7x25'
+    pasta_arco = os.path.join(app.static_folder, 'perfume_photos_arco')
+
     photo_b64 = {}
+    photo_fundida = {}
     for p in perfumes_list:
-        if p['photo_filename']:
+        if not p['photo_filename']:
+            continue
+        nome_arco = p['photo_filename'] + '.jpg'
+        if usa_arco and os.path.exists(os.path.join(pasta_arco, nome_arco)):
+            photo_b64[p['id']] = url_for('static', filename='perfume_photos_arco/' + nome_arco)
+            photo_fundida[p['id']] = True
+        else:
             photo_b64[p['id']] = url_for('static', filename='perfume_photos/' + p['photo_filename'])
 
     return render_template('labels/print.html', perfumes=perfumes_list, qty=qty,
                            label_w=w, label_h=h, show_price=show_price, show_notes=show_notes,
                            vial_cost_group=vial_cost_group, min_ml=min_ml, max_ml=max_ml,
-                           logo_b64=logo_b64, photo_b64=photo_b64)
+                           logo_b64=logo_b64, photo_b64=photo_b64, tema=tema,
+                           photo_fundida=photo_fundida)
 
 
 # ──────────────────────────── DRE ────────────────────────────

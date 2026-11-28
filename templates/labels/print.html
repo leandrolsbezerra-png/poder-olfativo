@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <title>Etiquetas — Poder Olfativo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400&family=Jost:wght@400;500&display=swap" rel="stylesheet">
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
     body { font-family:'Segoe UI', Arial, sans-serif; background:#fff; }
@@ -150,7 +153,116 @@
     .label.mini .handle       { font-size:6pt; }
     .label.mini .ig-icon      { width:9pt; height:9pt; }
 
-    /* ── PADRÃO PEQUENA (45,7×25mm) ── */
+    /* ══════════ PADRÃO 45,7 × 25 mm — desenho de 19/11/2026 ══════════
+       Toda medida aqui saiu do PDF que foi pra gráfica (trim de 45,7×25mm,
+       sangria de 2mm de cada lado). A arte é posicionada em milímetros
+       absolutos justamente pra bater milímetro a milímetro com aquele
+       arquivo — nada de porcentagem, nada que dependa do zoom da tela.
+
+       Dois temas, escolhidos na tela de etiquetas: Noite (fundo marinho)
+       e Dia (fundo creme). Só mudam as cores; a geometria é idêntica. */
+    .label.po {
+      display:inline-block;
+      vertical-align:top;
+      position:relative;
+      width:45.7mm; height:25mm;
+      margin:0 3mm 3mm 0;
+      border:none;
+      border-radius:1.6mm;          /* o mesmo raio da faca de corte */
+      overflow:hidden;
+      background:var(--po-bg);
+      page-break-inside:avoid;
+    }
+    .label.po.noite {
+      --po-bg:#0f2238; --po-ink:#f4efe6; --po-soft:#8a98ab;
+      --po-line:#5e6059; --po-rule:#d4bc8a;
+      --po-plaque:#f4efe6; --po-plaque-bd:transparent;
+      --po-footer:#0a1626; --po-footer-top:#79715d;
+      --po-mono:url("{{ url_for('static', filename='po_monograma_gold.png') }}");
+    }
+    .label.po.dia {
+      --po-bg:#f4efe6; --po-ink:#0a1626; --po-soft:#2c3e55;
+      --po-line:#bba685; --po-rule:#8d6b36;
+      --po-plaque:transparent; --po-plaque-bd:#a78c62;
+      --po-footer:#0f2238; --po-footer-top:transparent;
+      --po-mono:url("{{ url_for('static', filename='po_monograma_navy.png') }}");
+    }
+
+    /* moldura fina — fica a 0,85mm do corte e faz parte do desenho */
+    .po-frame { position:absolute; left:.92mm; top:.91mm; width:43.86mm; height:18.17mm;
+                border:.13mm solid var(--po-line); border-radius:.83mm; }
+    /* os dois filetes que separam as três colunas */
+    .po-div   { position:absolute; top:3.12mm; height:13.80mm; width:.13mm; background:var(--po-line); }
+    .po-div1  { left:12.89mm; }
+    .po-div2  { left:32.71mm; }
+
+    /* ── coluna da esquerda: monograma, assinatura e "decantado à mão" ── */
+    .po-mono    { position:absolute; left:5.69mm; top:2.20mm; width:2.51mm; height:3.46mm;
+                  background:var(--po-mono) center/contain no-repeat; }
+    .po-tagline { position:absolute; left:0; top:5.80mm; width:13.80mm; text-align:center;
+                  font-family:'Bodoni Moda',Georgia,serif; font-style:italic; font-weight:400;
+                  font-size:5.81pt; line-height:2.33mm; color:var(--po-ink); }
+    .po-rule    { position:absolute; left:5.09mm; top:13.13mm; width:3.60mm; height:.14mm;
+                  background:var(--po-rule); }
+    .po-decant  { position:absolute; left:0; top:14.33mm; width:13.80mm; text-align:center;
+                  font-family:Jost,'Segoe UI',sans-serif; font-weight:500; font-size:3.40pt;
+                  line-height:1.63mm; letter-spacing:.19em; text-indent:.19em;
+                  color:var(--po-soft); }
+
+    /* ── coluna do meio: frasco, casa e nome ── */
+    .po-arch { position:absolute; left:19.90mm; top:3.06mm; width:5.90mm; height:7.40mm;
+               border-radius:2.95mm 2.95mm .80mm .80mm;
+               background:var(--po-plaque); border:.13mm solid var(--po-plaque-bd);
+               display:flex; align-items:center; justify-content:center;
+               overflow:hidden; padding:.15mm; }
+    .po-arch img { max-width:100%; max-height:100%; object-fit:contain;
+                   image-rendering:-webkit-optimize-contrast; }
+    /* só quando a foto ainda não tem o creme embutido — aí o navegador
+       funde na hora (funciona na tela e na impressão direta, mas não no
+       "Salvar PDF"; rodar gerar_fotos_arco.py resolve de vez) */
+    .po-arch img.mesclar { mix-blend-mode:multiply; }
+    /* o bloco casa+nome é ancorado pela base: quando o nome ganha uma linha,
+       ele cresce pra cima, exatamente como no arquivo da gráfica */
+    .po-mid   { position:absolute; left:12.89mm; bottom:6.85mm; width:19.82mm;
+                display:flex; flex-direction:column; align-items:center; }
+    .po-brand { font-family:Jost,'Segoe UI',sans-serif; font-weight:500; font-size:3.51pt;
+                line-height:1.79mm; letter-spacing:.28em; text-indent:.28em;
+                text-transform:uppercase; color:var(--po-soft); white-space:nowrap; }
+    .po-name  { font-family:'Bodoni Moda',Georgia,serif; font-weight:500; font-size:8.79pt;
+                line-height:1.08; color:var(--po-ink); text-align:center;
+                /* 18,3mm é a maior linha de nome que aparece nos 314 arquivos
+                   da gráfica — manter a mesma medida faz o nome quebrar nos
+                   mesmos pontos */
+                width:18.3mm; text-wrap:balance; }
+
+    /* ── coluna da direita: o campo do volume, preenchido à mão ── */
+    .po-vol       { position:absolute; left:34.10mm; top:3.70mm; width:9.40mm; height:12.60mm;
+                    border-radius:1.10mm; background:var(--po-plaque);
+                    border:.13mm solid var(--po-plaque-bd); }
+    .po-vol-label { position:absolute; left:0; top:.90mm; width:9.40mm; text-align:center;
+                    font-family:Jost,'Segoe UI',sans-serif; font-weight:500; font-size:3.40pt;
+                    letter-spacing:.24em; text-indent:.24em; color:#2c3e55; }
+    .po-vol-line  { position:absolute; left:1.30mm; top:9.58mm; width:4.30mm; height:.11mm;
+                    background:#977848; }
+    .po-ml        { position:absolute; left:5.99mm; top:6.95mm;
+                    font-family:'Bodoni Moda',Georgia,serif; font-style:italic; font-weight:400;
+                    font-size:6.52pt; line-height:1; color:#0a1626; }
+
+    /* ── rodapé ── */
+    .po-footer { position:absolute; left:0; bottom:0; width:45.7mm; height:4.99mm;
+                 background:var(--po-footer); border-top:.11mm solid var(--po-footer-top);
+                 display:flex; align-items:center; justify-content:space-between;
+                 padding:0 1mm; }
+    .po-site   { font-family:Jost,'Segoe UI',sans-serif; font-weight:400; font-size:3.23pt;
+                 letter-spacing:.055em; color:#cac8c3; white-space:nowrap; }
+    .po-handle { display:flex; align-items:center; gap:.7mm;
+                 font-family:Jost,'Segoe UI',sans-serif; font-weight:500; font-size:4.25pt;
+                 color:#f4efe6; white-space:nowrap; }
+    .po-ig     { display:block; width:1.27mm; height:1.27mm; flex-shrink:0;
+                 background:url("{{ url_for('static', filename='po_instagram_gold.png') }}") center/contain no-repeat; }
+
+    /* ── PADRÃO PEQUENA (45,7×25mm) — desenho antigo, mantido para os
+          outros tamanhos que ainda o usam ── */
     .label.std-small .label-photo  { width:30%; }
     .label.std-small .label-content{ padding:1.2mm 1.5mm 1mm 1.5mm; }
     .label.std-small .header-text  { padding-right:11mm; }
@@ -194,7 +306,42 @@
     {% set photo_src = photo_b64.get(p.id, '') %}
     {% for _ in range(qty) %}
 
-    <div class="label {{ 'std-small' if is_std_small else ('mini' if is_mini) }}" data-pid="{{ p.id }}" data-pname="{{ p.brand_name }} - {{ p.name }}">
+    {% if is_std_small %}
+    <!-- ───── 45,7×25mm: desenho de 19/11/2026 (temas Noite e Dia) ───── -->
+    <div class="label po {{ tema }}" data-pid="{{ p.id }}" data-pname="{{ p.brand_name }} - {{ p.name }}">
+      <div class="po-frame"></div>
+      <div class="po-div po-div1"></div>
+      <div class="po-div po-div2"></div>
+
+      <div class="po-mono"></div>
+      <div class="po-tagline">O longínquo,<br>ao alcance.</div>
+      <div class="po-rule"></div>
+      <div class="po-decant">DECANTADO<br>À MÃO</div>
+
+      <div class="po-arch">
+        {% if photo_src %}<img src="{{ photo_src }}" alt="{{ p.name }}"
+             class="{{ '' if photo_fundida.get(p.id) else 'mesclar' }}">{% endif %}
+      </div>
+      <div class="po-mid">
+        <div class="po-brand">{{ p.brand_name }}</div>
+        <div class="po-name">{{ p.name }}</div>
+      </div>
+
+      <div class="po-vol">
+        <div class="po-vol-label">VOLUME</div>
+        <div class="po-vol-line"></div>
+        <div class="po-ml">ml</div>
+      </div>
+
+      <div class="po-footer">
+        <span class="po-site">poderolfativo.com.br</span>
+        <span class="po-handle"><i class="po-ig"></i>@poderolfativo</span>
+        <span class="po-site">poderolfativo.com.br</span>
+      </div>
+    </div>
+    {% else %}
+
+    <div class="label {{ 'mini' if is_mini }}" data-pid="{{ p.id }}" data-pname="{{ p.brand_name }} - {{ p.name }}">
       <div style="display:flex;flex:1;overflow:hidden">
 
         <!-- Foto -->
@@ -250,6 +397,7 @@
         </div>
       </div>
     </div>
+    {% endif %}
 
     {% endfor %}
     {% endfor %}
@@ -259,7 +407,43 @@
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script>
+// ── Nome do perfume: mesma escada de corpo do arquivo da gráfica ──
+// 1 linha 8,79pt · 2 linhas 7,94pt · 3 linhas 5,24pt. Nomes mais longos
+// que isso continuam encolhendo até caber — é esse passo que impede o
+// nome de empurrar a casa pra fora da moldura.
+const PO_STEPS = [8.79, 7.94, 5.24];
+function ajustarNomes() {
+  document.querySelectorAll('.label.po').forEach(lab => {
+    const nome = lab.querySelector('.po-name');
+    const mid  = lab.querySelector('.po-mid');
+    if (!nome || !mid) return;
+    const linhasEm = pt => {
+      nome.style.fontSize = pt + 'pt';
+      const lh = parseFloat(getComputedStyle(nome).lineHeight) || 1;
+      return Math.max(1, Math.round(nome.getBoundingClientRect().height / lh));
+    };
+    // o corpo sai da quantidade de linhas que o nome ocupa no tamanho cheio
+    let pt = PO_STEPS[Math.min(linhasEm(PO_STEPS[0]), PO_STEPS.length) - 1];
+    nome.style.fontSize = pt + 'pt';
+    // rede de segurança para nomes fora do comum: o bloco cresce pra cima e
+    // 8,9mm é o ponto mais alto que o desenho original usa (o caso de três
+    // linhas). Passou disso, encolhe de 0,3 em 0,3 até voltar pra dentro.
+    const topo = l => (l.getBoundingClientRect().top - lab.getBoundingClientRect().top) / (96 / 25.4);
+    let guarda = 40;
+    while (topo(mid) < 8.9 && pt > 3.5 && guarda--) {
+      pt = Math.round((pt - 0.3) * 100) / 100;
+      nome.style.fontSize = pt + 'pt';
+    }
+  });
+}
+// as fontes são Bodoni Moda e Jost; sem esperar elas carregarem o cálculo
+// de linhas sai errado (e a captura sairia com a fonte de reserva)
+const poPronto = (document.fonts ? document.fonts.ready : Promise.resolve())
+  .then(ajustarNomes).catch(ajustarNomes);
+
 async function preloadImgs() {
+  await poPronto;
+  if (document.fonts) { try { await document.fonts.ready; } catch(e) {} }
   const imgs = Array.from(document.querySelectorAll('img'));
   await Promise.all(imgs.map(img => {
     if (img.complete && img.naturalWidth > 0) {
@@ -277,6 +461,7 @@ async function imprimir() {
   // ele pode gerar uma página em branco. Espera tudo carregar primeiro.
   const btn = document.getElementById('btnPrint');
   const status = document.getElementById('pdfStatus');
+  await poPronto;
   const imgs = Array.from(document.querySelectorAll('img'));
   const pending = imgs.filter(img => !img.complete);
   if (pending.length) {
@@ -311,6 +496,7 @@ async function salvarPDF() {
   // fisicamente pequena, então sobra muita margem de canvas — usa escala
   // bem mais alta que os outros tamanhos pra sair com resolução máxima.
   const IS_MINI = '{{ label_w }}' === '38';
+  const IS_PO   = '{{ label_w }}' === '45.7';
   const SCALE = IS_MINI
     ? (labels.length > 400 ? 14 : (labels.length > 120 ? 20 : 30))
     : (labels.length > 400 ? 8 : (labels.length > 120 ? 12 : 18));
@@ -343,7 +529,7 @@ async function salvarPDF() {
         scale: SCALE,
         useCORS: true,
         allowTaint: true,
-        backgroundColor: '#fffdf8',
+        backgroundColor: IS_PO ? null : '#fffdf8',
         logging: false,
         imageTimeout: 0,
       });
