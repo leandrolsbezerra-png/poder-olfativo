@@ -91,31 +91,70 @@ def mesma_coisa(nome_sistema, nome_etiqueta, marcas):
     return False
 
 
-def achar_igual(cur, brand_id, nome, usados):
-    """Perfume da marca cujo nome e exatamente este (ignorando acento e caixa)."""
+def irmas(cur, brand_id, casa):
+    """Todas as linhas de marca que sao a mesma casa.
+
+    O sistema tem a mesma casa escrita de dois jeitos em linhas separadas
+    ('Armani' e 'Giorgio Armani', 'Rabanne' e 'Paco Rabanne') e os perfumes
+    ficaram divididos entre elas. Procurar so dentro de uma faria o script
+    cadastrar de novo um perfume que ja existe na outra.
+    """
+    alvo = canon(casa)
+    cur.execute("SELECT id, name FROM brands")
+    ids = [r['id'] for r in cur.fetchall() if canon(r['name']) == alvo]
+    if brand_id != -1 and brand_id not in ids:
+        ids.append(brand_id)
+    return ids
+
+
+def candidatos_da_casa(cur, ids, usados):
+    if not ids:
+        return []
+    marcas = ','.join('?' * len(ids))
+    cur.execute(f"SELECT p.id, p.name, p.concentration, b.name AS marca "
+                f"FROM perfumes p JOIN brands b ON b.id=p.brand_id "
+                f"WHERE p.brand_id IN ({marcas})", ids)
+    return [r for r in cur.fetchall() if r['id'] not in usados]
+
+
+def achar_igual(cur, ids, nome, usados):
+    """Perfume da casa cujo nome e exatamente este (ignorando acento e caixa)."""
     alvo = chave(nome)
-    cur.execute("SELECT id, name FROM perfumes WHERE brand_id=?", (brand_id,))
-    for r in cur.fetchall():
-        if r['id'] not in usados and chave(r['name']) == alvo:
+    for r in candidatos_da_casa(cur, ids, usados):
+        if chave(r['name']) == alvo:
             return r
     return None
 
 
-def achar_parecido(cur, brand_id, nome, casa, usados):
-    """O mesmo perfume escrito de outro jeito, se houver um so candidato."""
-    cur.execute("SELECT id, name FROM perfumes WHERE brand_id=?", (brand_id,))
-    candidatos = [r for r in cur.fetchall() if r['id'] not in usados]
+def conc_no_nome(nome):
+    """A concentracao escrita no fim do nome, se houver."""
+    ps = palavras(nome)
+    return ps[-1] if ps and ps[-1] in CONCENTRACAO else None
+
+
+def achar_parecido(cur, ids, nome, casa, usados):
+    """O mesmo perfume escrito de outro jeito, se der pra ter certeza de qual e."""
+    candidatos = candidatos_da_casa(cur, ids, usados)
 
     marcas = set(palavras(casa))
-    cur.execute("SELECT name FROM brands WHERE id=?", (brand_id,))
-    linha = cur.fetchone()
-    if linha:
-        marcas |= set(palavras(linha['name']))
+    for r in candidatos:
+        marcas |= set(palavras(r['marca']))
 
     parecidos = [r for r in candidatos if mesma_coisa(r['name'], nome, marcas)]
-    # so aceita quando a resposta e unica: com dois candidatos nao da pra
-    # saber qual e, e um palpite aqui vira etiqueta errada
-    return parecidos[0] if len(parecidos) == 1 else None
+    if len(parecidos) == 1:
+        return parecidos[0]
+
+    # Varios candidatos com o mesmo nome e concentracoes diferentes: o sistema
+    # tem dois 'Luna Rossa Carbon', um EDT e um EDP, e a etiqueta diz
+    # 'Luna Rossa Carbon EDP'. A coluna concentracao desempata.
+    alvo = conc_no_nome(nome)
+    if alvo and parecidos:
+        pela_conc = [r for r in parecidos if chave(r['concentration'] or '') == alvo]
+        if len(pela_conc) == 1:
+            return pela_conc[0]
+
+    # sem certeza: nao chuta. Vira cadastro novo e aparece na lista pra conferir.
+    return None
 
 
 def nome_foto_livre(nome, casa):
@@ -147,7 +186,8 @@ def run(dry=False, alinhar=False):
     itens = []
     for cod, casa, nome, conc, estilo, _revisar in PERFUMES:
         brand_id = resolver_marca(cur, casa, marcas_novas, avisos, dry)
-        itens.append((cod, casa, nome, conc, estilo, brand_id))
+        itens.append((cod, casa, nome, conc, estilo, brand_id,
+                      irmas(cur, brand_id, casa)))
 
     # PASSADA 1 — so os nomes que batem exatamente.
     #
@@ -157,24 +197,21 @@ def run(dry=False, alinhar=False):
     # o Extrait por semelhanca e o renomearia — o Extrait perderia os
     # frascos e o historico dele pra um perfume que nem e ele.
     pendentes = []
-    for cod, casa, nome, conc, estilo, brand_id in itens:
-        achado = None
-        if brand_id != -1:
-            achado = achar_igual(cur, brand_id, nome, usados)
+    for cod, casa, nome, conc, estilo, brand_id, ids in itens:
+        achado = achar_igual(cur, ids, nome, usados)
         if achado is not None:
             iguais.append((cod, casa, nome))
             usados.add(achado['id'])
         else:
-            pendentes.append((cod, casa, nome, conc, estilo, brand_id))
+            pendentes.append((cod, casa, nome, conc, estilo, brand_id, ids))
 
     # PASSADA 2 — o que sobrou: tenta o mesmo perfume escrito de outro jeito
-    for cod, casa, nome, conc, estilo, brand_id in pendentes:
-        achado = None
-        if brand_id != -1:
-            achado = achar_parecido(cur, brand_id, nome, casa, usados)
+    for cod, casa, nome, conc, estilo, brand_id, ids in pendentes:
+        achado = achar_parecido(cur, ids, nome, casa, usados)
 
         if achado is not None:
-            divergentes.append((cod, casa, achado['id'], achado['name'], nome))
+            onde = '' if achado['marca'] == casa else f" [marca '{achado['marca']}']"
+            divergentes.append((cod, casa + onde, achado['id'], achado['name'], nome))
             usados.add(achado['id'])
             if alinhar and not dry:
                 cur.execute("UPDATE perfumes SET name=? WHERE id=?", (nome, achado['id']))
