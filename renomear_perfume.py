@@ -6,6 +6,7 @@ decidir sozinho e voce escolhe a mao.
 Uso:
     python renomear_perfume.py 215 "Prada L'Homme"
     python renomear_perfume.py 215 "Prada L'Homme" --teste
+    python renomear_perfume.py 215 "Prada L'Homme" --sim   (nao pergunta)
 
 Mostra o nome atual e o novo e pede confirmacao antes de gravar. So mexe no
 nome: concentracao, foto, frascos, preco e historico ficam como estao.
@@ -19,8 +20,9 @@ DB = os.path.join(HERE, 'estoque.db')
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != '--teste']
+    args = [a for a in sys.argv[1:] if a not in ('--teste', '--sim')]
     dry = '--teste' in sys.argv
+    sem_perguntar = '--sim' in sys.argv
     if len(args) < 2 or not args[0].isdigit():
         print(__doc__)
         return
@@ -58,10 +60,11 @@ def main():
         print("\nMODO TESTE: nada gravado.")
         return
 
-    resposta = input("\nConfirma? (s/N) ").strip().lower()
-    if resposta != 's':
-        print("Cancelado. Nada gravado.")
-        return
+    if not sem_perguntar:
+        resposta = input("\nConfirma? (s/N) ").strip().lower()
+        if resposta != 's':
+            print("Cancelado. Nada gravado.")
+            return
 
     cur.execute("UPDATE perfumes SET name=? WHERE id=?", (novo, pid))
     con.commit()
