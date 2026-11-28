@@ -133,7 +133,12 @@ def conc_no_nome(nome):
 
 
 def achar_parecido(cur, ids, nome, casa, usados):
-    """O mesmo perfume escrito de outro jeito, se der pra ter certeza de qual e."""
+    """O mesmo perfume escrito de outro jeito.
+
+    Devolve (achado, ambiguos). Com mais de um candidato e sem como
+    desempatar, devolve (None, candidatos): ai nao da pra escolher e
+    tambem NAO da pra cadastrar como novo, senao vira duplicata.
+    """
     candidatos = candidatos_da_casa(cur, ids, usados)
 
     marcas = set(palavras(casa))
@@ -142,19 +147,23 @@ def achar_parecido(cur, ids, nome, casa, usados):
 
     parecidos = [r for r in candidatos if mesma_coisa(r['name'], nome, marcas)]
     if len(parecidos) == 1:
-        return parecidos[0]
+        return parecidos[0], []
+    if not parecidos:
+        return None, []
 
     # Varios candidatos com o mesmo nome e concentracoes diferentes: o sistema
     # tem dois 'Luna Rossa Carbon', um EDT e um EDP, e a etiqueta diz
     # 'Luna Rossa Carbon EDP'. A coluna concentracao desempata.
     alvo = conc_no_nome(nome)
-    if alvo and parecidos:
+    if alvo:
         pela_conc = [r for r in parecidos if chave(r['concentration'] or '') == alvo]
         if len(pela_conc) == 1:
-            return pela_conc[0]
+            return pela_conc[0], []
 
-    # sem certeza: nao chuta. Vira cadastro novo e aparece na lista pra conferir.
-    return None
+    # Empate que a concentracao nao resolve: a etiqueta 'Prada L'Homme' nao diz
+    # concentracao e o sistema tem dois "L'Homme", um EDP e um EDT. Cadastrar
+    # criaria um terceiro. Fica pra conferencia.
+    return None, parecidos
 
 
 def nome_foto_livre(nome, casa):
@@ -179,7 +188,7 @@ def run(dry=False, alinhar=False):
     print(f"preco por ml do frasco padrao: R$ {ppm:.4f}\n")
 
     marcas_novas, avisos = [], []
-    iguais, divergentes, novos, sem_foto = [], [], [], []
+    iguais, divergentes, novos, sem_foto, ambiguos = [], [], [], [], []
     usados = set()       # um perfume do sistema nao pode casar com duas etiquetas
 
     # Resolve a marca de cada item uma vez so
@@ -207,7 +216,11 @@ def run(dry=False, alinhar=False):
 
     # PASSADA 2 — o que sobrou: tenta o mesmo perfume escrito de outro jeito
     for cod, casa, nome, conc, estilo, brand_id, ids in pendentes:
-        achado = achar_parecido(cur, ids, nome, casa, usados)
+        achado, empatados = achar_parecido(cur, ids, nome, casa, usados)
+
+        if empatados:
+            ambiguos.append((cod, casa, nome, empatados))
+            continue
 
         if achado is not None:
             onde = '' if achado['marca'] == casa else f" [marca '{achado['marca']}']"
@@ -258,6 +271,8 @@ def run(dry=False, alinhar=False):
     print(f"ja cadastrados, iguais   : {len(iguais)}")
     print(f"ja cadastrados, nome dif.: {len(divergentes)}")
     print(f"{'seriam cadastrados' if dry else 'cadastrados'}       : {len(novos)}")
+    if ambiguos:
+        print(f"ambiguos, nao mexidos    : {len(ambiguos)}")
     if sem_foto:
         print(f"cadastrados sem foto     : {len(sem_foto)}")
 
@@ -287,6 +302,17 @@ def run(dry=False, alinhar=False):
         else:
             print("\n  Para deixar o sistema igual a etiqueta, rode:")
             print("      python cadastrar_etiquetas_19nov.py --alinhar-nomes")
+
+    if ambiguos:
+        print(f"\nAMBIGUOS - CONFERIR A MAO ({len(ambiguos)}):")
+        print("  Mais de um perfume do sistema corresponde a etiqueta e nao da pra")
+        print("  saber qual e. Nao foi cadastrado nem renomeado, pra nao duplicar.")
+        for cod, casa, nome, empatados in ambiguos:
+            print(f"  {cod}  {casa} - etiqueta {nome!r} pode ser:")
+            for r in empatados:
+                print(f"        id {r['id']}: {r['name']!r} ({r['concentration']})")
+        print("\n  Pra apontar um deles, use:")
+        print("      python renomear_perfume.py <id> \"<nome da etiqueta>\"")
 
     if sem_foto:
         print(f"\nSEM FOTO ({len(sem_foto)}):")
