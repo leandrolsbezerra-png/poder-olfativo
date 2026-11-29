@@ -180,14 +180,12 @@
       --po-line:#5e6059; --po-rule:#d4bc8a;
       --po-plaque:#f4efe6; --po-plaque-bd:transparent;
       --po-footer:#0a1626; --po-footer-top:#79715d;
-      --po-mono:url("{{ url_for('static', filename='po_monograma_gold.png') }}");
     }
     .label.po.dia {
       --po-bg:#f4efe6; --po-ink:#0a1626; --po-soft:#2c3e55;
       --po-line:#bba685; --po-rule:#8d6b36;
       --po-plaque:transparent; --po-plaque-bd:#a78c62;
       --po-footer:#0f2238; --po-footer-top:transparent;
-      --po-mono:url("{{ url_for('static', filename='po_monograma_navy.png') }}");
     }
 
     /* moldura fina — fica a 0,85mm do corte e faz parte do desenho */
@@ -199,8 +197,12 @@
     .po-div2  { left:32.71mm; }
 
     /* ── coluna da esquerda: monograma, assinatura e "decantado à mão" ── */
+    /* <img> e nao background-image de proposito: o html2canvas (o "Salvar
+       PDF"/"Enviar para o Drive") rasteriza fundo CSS em baixa resolucao e o
+       monograma saía borrado na etiqueta impressa. Como imagem de verdade ele
+       usa o PNG inteiro, igual faz com a foto do frasco. */
     .po-mono    { position:absolute; left:5.69mm; top:2.20mm; width:2.51mm; height:3.46mm;
-                  background:var(--po-mono) center/contain no-repeat; }
+                  object-fit:contain; display:block; }
     .po-tagline { position:absolute; left:0; top:5.80mm; width:13.80mm; text-align:center;
                   font-family:'Bodoni Moda',Georgia,serif; font-style:italic; font-weight:400;
                   font-size:5.81pt; line-height:2.33mm; color:var(--po-ink); }
@@ -260,8 +262,8 @@
     .po-handle { display:flex; align-items:center; gap:.7mm;
                  font-family:Jost,'Segoe UI',sans-serif; font-weight:500; font-size:4.25pt;
                  color:#f4efe6; white-space:nowrap; }
-    .po-ig     { display:block; width:1.27mm; height:1.27mm; flex-shrink:0;
-                 background:url("{{ url_for('static', filename='po_instagram_gold.png') }}") center/contain no-repeat; }
+    .po-ig     { display:block; width:1.3mm; height:1.3mm; flex-shrink:0;
+                 object-fit:contain; }
 
     /* ── PADRÃO PEQUENA (45,7×25mm) — desenho antigo, mantido para os
           outros tamanhos que ainda o usam ── */
@@ -318,7 +320,8 @@
       <div class="po-div po-div1"></div>
       <div class="po-div po-div2"></div>
 
-      <div class="po-mono"></div>
+      <img class="po-mono" alt=""
+           src="{{ url_for('static', filename='po_monograma_navy.png' if tema == 'dia' else 'po_monograma_gold.png') }}">
       <div class="po-tagline">O longínquo,<br>ao alcance.</div>
       <div class="po-rule"></div>
       <div class="po-decant">DECANTADO<br>À MÃO</div>
@@ -340,7 +343,8 @@
 
       <div class="po-footer">
         <span class="po-site">poderolfativo.com.br</span>
-        <span class="po-handle"><i class="po-ig"></i>@poderolfativo</span>
+        <span class="po-handle"><img class="po-ig" alt=""
+              src="{{ url_for('static', filename='po_instagram_gold.png') }}">@poderolfativo</span>
         <span class="po-site">poderolfativo.com.br</span>
       </div>
     </div>
