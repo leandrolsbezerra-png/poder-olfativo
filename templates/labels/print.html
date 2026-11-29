@@ -21,6 +21,8 @@
     .btn-pdf   { background:#22c55e; border:none; padding:7px 20px; border-radius:6px; font-weight:700; cursor:pointer; font-size:13px; }
     .btn-png   { background:#3b82f6; border:none; padding:7px 20px; border-radius:6px; font-weight:700; cursor:pointer; font-size:13px; }
     .btn-close { background:transparent; border:1px solid #444; color:#aaa; padding:7px 14px; border-radius:6px; cursor:pointer; font-size:13px; }
+    .btn-drive { background:#c9a96e; border:none; padding:7px 20px; border-radius:6px; font-weight:700; cursor:pointer; font-size:13px; }
+    .toolbar a { color:#7dd3fc; }
 
     .page { padding:10mm; padding-top:65px; }
     /* Sem display:flex/grid no CONTÊINER — tanto flexbox quanto grid têm
@@ -292,6 +294,9 @@
   <button class="btn-print" id="btnPrint" onclick="imprimir()">🖨 Imprimir</button>
   <button class="btn-pdf" id="btnPdf" onclick="salvarPDF()">📄 Salvar PDF</button>
   <button class="btn-png" id="btnPng" onclick="salvarPNG()">🖼 Salvar PNG</button>
+  {% if google_client_id %}
+  <button class="btn-drive" id="btnDrive" onclick="enviarDrive()">☁️ Enviar para o Drive</button>
+  {% endif %}
   <button class="btn-close" onclick="window.close()">Fechar</button>
   <span class="info">{{ perfumes|length }} perfume(s) · {{ qty }} etiq. · {{ label_w }}×{{ label_h }}mm</span>
   <div id="pdfStatus" style="color:#aaa;font-size:12px"></div>
@@ -404,6 +409,7 @@
   </div>
 </div>
 
+{% if google_client_id %}<script src="https://accounts.google.com/gsi/client" async defer></script>{% endif %}
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script>
@@ -543,47 +549,41 @@ async function salvarPDF() {
   status.textContent = `✓ ${labels.length} etiqueta(s) num PDF — {{ label_w }}×{{ label_h }}mm`;
 }
 
-async function salvarPNG() {
+// ───────── Geração dos PNGs — usada pelo "Salvar PNG" e pelo Drive ─────────
+// Um PNG por perfume (não um por cópia): as cópias do mesmo perfume são
+// idênticas. Processa um de cada vez e entrega o blob pronto, pra não segurar
+// centenas de imagens na memória de uma vez num lote grande.
+async function paraCadaEtiquetaPng(aoGerar) {
   const labels = document.querySelectorAll('.label');
-  if (!labels.length) { alert('Nenhuma etiqueta.'); return; }
-  const btn = document.getElementById('btnPng');
-  const status = document.getElementById('pdfStatus');
-  btn.disabled = true; btn.textContent = '⏳ Carregando imagens...';
+  if (!labels.length) { alert('Nenhuma etiqueta.'); return 0; }
   await preloadImgs();
-  btn.textContent = '⏳ Gerando...';
 
-  // Todas as cópias do mesmo perfume são idênticas — gera um PNG por
-  // perfume (não um por cópia), nomeado com o nome do perfume.
-  const seen = new Set();
-  const unique = [];
+  const vistos = new Set();
+  const unicos = [];
   labels.forEach(l => {
-    if (!seen.has(l.dataset.pid)) { seen.add(l.dataset.pid); unique.push(l); }
+    if (!vistos.has(l.dataset.pid)) { vistos.add(l.dataset.pid); unicos.push(l); }
   });
 
-  // Um PNG por perfume (não por cópia) já reduz muito a quantidade de
-  // capturas, então dá pra usar escala mais alta sem travar. Acima disso
-  // o ganho depende da resolução da FOTO ORIGINAL do frasco — se ela for
-  // pequena, aumentar a escala só amplia o borrão, não adiciona detalhe.
-  // A Mini (38x21mm) é fisicamente pequena, então sobra muita margem de
-  // canvas — usa escala bem mais alta que os outros tamanhos.
+  // Acima de certo ponto o ganho depende da resolução da FOTO ORIGINAL do
+  // frasco — se ela for pequena, subir a escala só amplia o borrão. A Mini
+  // (38x21mm) é fisicamente pequena, então sobra margem de canvas e dá pra
+  // usar uma escala bem mais alta que a dos outros tamanhos.
   const IS_MINI = '{{ label_w }}' === '38';
   const SCALE = IS_MINI
-    ? (unique.length > 60 ? 24 : 40)
-    : (unique.length > 60 ? 14 : 20);
-  let count = 0;
-  for (let i = 0; i < unique.length; i++) {
-    status.textContent = `Gerando ${i+1}/${unique.length}...`;
-    const name = unique[i].dataset.pname || `etiqueta_${i+1}`;
-    const safe = name.replace(/[^\w\sÀ-ɏ-]/g,'').trim().replace(/\s+/g,'_');
-    // Clona a etiqueta e adiciona a medida embaixo, fora da etiqueta em si,
-    // pra facilitar a conferência do tamanho na gráfica. O tamanho da
-    // etiqueta vem de variáveis CSS (--lw/--lh) definidas só dentro do
-    // grid original — fora dele elas não existem, então fixamos a
-    // largura/altura reais (em px) direto no clone pra não esticar.
-    const rect = unique[i].getBoundingClientRect();
+    ? (unicos.length > 60 ? 24 : 40)
+    : (unicos.length > 60 ? 14 : 20);
+
+  let feitos = 0;
+  for (let i = 0; i < unicos.length; i++) {
+    const nome = unicos[i].dataset.pname || `etiqueta_${i+1}`;
+    const seguro = nome.replace(/[^\w\sÀ-ɏ-]/g,'').trim().replace(/\s+/g,'_');
+    // Clona a etiqueta pra capturar fora do grid. O tamanho vem do CSS do
+    // grid, que não existe fora dele — por isso a largura/altura reais (em px)
+    // são fixadas no clone, senão ele estica.
+    const rect = unicos[i].getBoundingClientRect();
     const wrapper = document.createElement('div');
     wrapper.style.cssText = 'position:fixed;left:-9999px;top:0;display:inline-block;';
-    const clone = unique[i].cloneNode(true);
+    const clone = unicos[i].cloneNode(true);
     clone.style.margin = '0';
     clone.style.width = rect.width + 'px';
     clone.style.height = rect.height + 'px';
@@ -592,25 +592,152 @@ async function salvarPNG() {
     document.body.appendChild(wrapper);
     try {
       const canvas = await html2canvas(wrapper, {
-        scale: SCALE,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: null,
-        logging: false,
-        imageTimeout: 0,
+        scale: SCALE, useCORS: true, allowTaint: true,
+        backgroundColor: null, logging: false, imageTimeout: 0,
       });
-      const link = document.createElement('a');
-      link.download = `etiquetas novas/${safe}.png`;
-      link.href = canvas.toDataURL('image/png', 1.0);
-      link.click();
-      count++;
-      await new Promise(r => setTimeout(r, 300));
-    } catch(e) { console.error(e); }
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+      if (blob) { await aoGerar(blob, seguro + '.png', i, unicos.length); feitos++; }
+    } catch(e) { console.error(nome, e); }
     finally { document.body.removeChild(wrapper); }
   }
+  return feitos;
+}
 
+async function salvarPNG() {
+  const btn = document.getElementById('btnPng');
+  const status = document.getElementById('pdfStatus');
+  btn.disabled = true; btn.textContent = '⏳ Carregando imagens...';
+  const n = await paraCadaEtiquetaPng(async (blob, arquivo, i, total) => {
+    btn.textContent = '⏳ Gerando...';
+    status.textContent = `Gerando ${i+1}/${total}...`;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `etiquetas novas/${arquivo}`;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    await new Promise(r => setTimeout(r, 300));
+  });
   btn.disabled = false; btn.textContent = '🖼 Salvar PNG';
-  status.textContent = `✓ ${count} PNG(s) salvo(s) — um por perfume`;
+  status.textContent = `✓ ${n} PNG(s) salvo(s) — um por perfume`;
+}
+
+// ───────────────────────── Google Drive ─────────────────────────
+// As etiquetas são desenhadas aqui no navegador, então elas vão daqui direto
+// pro Drive: o servidor não entra no caminho. Isso também evita a restrição
+// de saída do plano grátis do PythonAnywhere.
+//
+// O escopo é drive.file — o app só enxerga e só mexe no que ele mesmo criou.
+// Nada do resto do seu Drive fica visível pra ele.
+const DRIVE_CLIENT_ID  = '{{ google_client_id }}';
+const DRIVE_ESCOPO     = 'https://www.googleapis.com/auth/drive.file';
+const DRIVE_PASTA_RAIZ = 'Etiquetas Poder Olfativo';
+let driveToken = null;
+let driveTokenClient = null;
+
+function driveAutorizar(pedirConsentimento) {
+  return new Promise((resolve, reject) => {
+    if (!(window.google && google.accounts && google.accounts.oauth2)) {
+      reject(new Error('a biblioteca do Google não carregou — confira a conexão'));
+      return;
+    }
+    if (!driveTokenClient) {
+      driveTokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: DRIVE_CLIENT_ID, scope: DRIVE_ESCOPO, callback: () => {},
+      });
+    }
+    driveTokenClient.callback = (resp) => {
+      if (resp && resp.access_token) { driveToken = resp.access_token; resolve(driveToken); }
+      else reject(new Error((resp && (resp.error_description || resp.error)) || 'autorização negada'));
+    };
+    driveTokenClient.error_callback = (err) =>
+      reject(new Error((err && err.message) || 'a janela de autorização foi fechada'));
+    driveTokenClient.requestAccessToken({ prompt: pedirConsentimento ? 'consent' : '' });
+  });
+}
+
+async function driveFetch(url, opcoes) {
+  opcoes = opcoes || {};
+  opcoes.headers = Object.assign({}, opcoes.headers, { Authorization: 'Bearer ' + driveToken });
+  let r = await fetch(url, opcoes);
+  if (r.status === 401) {          // token vence em ~1h; num lote grande dá tempo
+    await driveAutorizar(false);
+    opcoes.headers.Authorization = 'Bearer ' + driveToken;
+    r = await fetch(url, opcoes);
+  }
+  if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 300));
+  return r.json();
+}
+
+async function drivePasta(nome, paiId) {
+  // procura antes de criar, pra não encher o Drive de pastas repetidas
+  let q = "mimeType='application/vnd.google-apps.folder' and trashed=false"
+        + " and name='" + nome.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
+  if (paiId) q += " and '" + paiId + "' in parents";
+  const achou = await driveFetch(
+    'https://www.googleapis.com/drive/v3/files?fields=files(id)&q=' + encodeURIComponent(q));
+  if (achou.files && achou.files.length) return achou.files[0].id;
+
+  const corpo = { name: nome, mimeType: 'application/vnd.google-apps.folder' };
+  if (paiId) corpo.parents = [paiId];
+  const nova = await driveFetch('https://www.googleapis.com/drive/v3/files?fields=id', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+  return nova.id;
+}
+
+async function driveEnviar(blob, arquivo, pastaId) {
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify({ name: arquivo, parents: [pastaId] })],
+                                   { type: 'application/json' }));
+  form.append('file', blob);
+  return driveFetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',
+    { method: 'POST', body: form });
+}
+
+async function enviarDrive() {
+  const btn = document.getElementById('btnDrive');
+  const status = document.getElementById('pdfStatus');
+
+  const hoje = new Date();
+  const dd = String(hoje.getDate()).padStart(2, '0');
+  const mm = String(hoje.getMonth() + 1).padStart(2, '0');
+  const sugestao = `Etiquetas ${dd}-${mm}-${hoje.getFullYear()} - {{ tema|capitalize }}`;
+  const nomePasta = (prompt('Nome da pasta desta tiragem no Google Drive:', sugestao) || '').trim();
+  if (!nomePasta) return;
+
+  btn.disabled = true;
+  try {
+    btn.textContent = '⏳ Autorizando...';
+    status.textContent = 'Aguardando a autorização na janela do Google...';
+    await driveAutorizar(!driveToken);
+
+    status.textContent = 'Criando a pasta...';
+    const raiz  = await drivePasta(DRIVE_PASTA_RAIZ, null);
+    const pasta = await drivePasta(nomePasta, raiz);
+
+    btn.textContent = '⏳ Enviando...';
+    let falhas = 0;
+    const n = await paraCadaEtiquetaPng(async (blob, arquivo, i, total) => {
+      status.textContent = `Enviando ${i+1}/${total} — ${arquivo}`;
+      try { await driveEnviar(blob, arquivo, pasta); }
+      catch (e) { falhas++; console.error(arquivo, e); }
+    });
+
+    const link = 'https://drive.google.com/drive/folders/' + pasta;
+    status.innerHTML = `✓ ${n - falhas} de ${n} no Drive, em `
+      + `<strong>${DRIVE_PASTA_RAIZ} / ${nomePasta}</strong> — `
+      + `<a href="${link}" target="_blank" rel="noopener">abrir a pasta</a>`
+      + (falhas ? ` · <span style="color:#f87171">${falhas} falharam (veja o console)</span>` : '');
+  } catch (e) {
+    console.error(e);
+    status.textContent = 'Não deu certo: ' + e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = '☁️ Enviar para o Drive';
+  }
 }
 </script>
 </body>

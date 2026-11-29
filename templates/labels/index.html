@@ -2,6 +2,42 @@
 {% block title %}Etiquetas{% endblock %}
 {% block page_title %}Etiquetas para Decants{% endblock %}
 {% block content %}
+<!-- Google Drive: o ID do cliente OAuth fica guardado aqui pra não precisar
+     colar de novo a cada tiragem. Ele não é segredo — quem autoriza o envio
+     é você, no login do Google, e quem restringe o uso é a origem cadastrada
+     lá no Google Cloud. -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <a class="small fw-semibold text-decoration-none" data-bs-toggle="collapse" href="#blocoDrive">
+      <i class="bi bi-google me-1"></i>Enviar para o Google Drive
+      {% if google_client_id %}
+        <span class="badge bg-success-subtle text-success-emphasis ms-1">configurado</span>
+      {% else %}
+        <span class="badge bg-secondary-subtle text-secondary-emphasis ms-1">não configurado</span>
+      {% endif %}
+    </a>
+    <div class="collapse {{ '' if google_client_id else 'show' }}" id="blocoDrive">
+      <form action="{{ url_for('labels_google_config') }}" method="post" class="row g-2 align-items-end mt-2">
+        <div class="col-md-9">
+          <label class="form-label small mb-1">ID do cliente OAuth (Google Cloud)</label>
+          <input type="text" name="google_client_id" class="form-control form-control-sm"
+                 value="{{ google_client_id }}"
+                 placeholder="000000000000-xxxxxxxxxxxxxxxx.apps.googleusercontent.com">
+          <div class="form-text small">
+            Com isso preenchido, a tela de impressão ganha o botão
+            <strong>Enviar para o Drive</strong>: ele cria uma pasta com a data da
+            tiragem e põe um PNG por perfume lá dentro, pronta para compartilhar
+            com a gráfica. Deixe em branco para desligar.
+          </div>
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-sm btn-outline-primary w-100">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <form action="{{ url_for('labels_print') }}" method="get" target="_blank">
   <!-- Options bar -->
   <div class="card mb-4">

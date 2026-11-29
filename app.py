@@ -1157,7 +1157,28 @@ def labels():
     except sqlite3.OperationalError:
         batches = []
     return render_template('labels/index.html', perfumes=perfumes_list,
-                           brands=brands_used, batches=batches)
+                           brands=brands_used, batches=batches,
+                           google_client_id=_google_client_id())
+
+
+def _google_client_id():
+    """ID do cliente OAuth usado pra mandar as etiquetas pro Google Drive.
+
+    Não é segredo: ele aparece na própria página, é assim que o Google espera
+    que seja usado num app de navegador. O que protege é a origem autorizada
+    lá no Google Cloud, não o sigilo desse valor.
+    """
+    linha = query_db("SELECT value FROM group_settings WHERE key='google_client_id'", one=True)
+    return (linha['value'] if linha else '') or ''
+
+
+@app.route('/etiquetas/google', methods=['POST'])
+def labels_google_config():
+    cid = (request.form.get('google_client_id') or '').strip()
+    execute_db("INSERT OR REPLACE INTO group_settings(key,value) VALUES('google_client_id',?)", (cid,))
+    flash('ID do cliente do Google salvo.' if cid else 'Envio para o Google Drive desligado.',
+          'success')
+    return redirect(url_for('labels'))
 
 @app.route('/etiquetas/imprimir')
 def labels_print():
@@ -1214,7 +1235,8 @@ def labels_print():
                            label_w=w, label_h=h, show_price=show_price, show_notes=show_notes,
                            vial_cost_group=vial_cost_group, min_ml=min_ml, max_ml=max_ml,
                            logo_b64=logo_b64, photo_b64=photo_b64, tema=tema,
-                           photo_fundida=photo_fundida)
+                           photo_fundida=photo_fundida,
+                           google_client_id=_google_client_id())
 
 
 # ──────────────────────────── DRE ────────────────────────────
