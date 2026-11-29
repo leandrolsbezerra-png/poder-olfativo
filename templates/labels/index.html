@@ -66,10 +66,11 @@
           </select>
         </div>
         <div class="col-md-3 d-flex gap-2">
-          <button type="submit" class="btn btn-primary flex-grow-1">
+          <button type="submit" class="btn btn-primary flex-grow-1" id="btnGerar">
             <i class="bi bi-printer me-1"></i>Gerar PDF / Imprimir
           </button>
-          <button type="button" class="btn btn-outline-secondary" onclick="selectAll()">Todos</button>
+          <button type="button" class="btn btn-outline-secondary" onclick="marcarVisiveis()"
+                  title="Marca todos os perfumes que estão aparecendo agora">Todos</button>
         </div>
       </div>
     </div>
@@ -109,8 +110,24 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-2 text-muted small text-md-end" id="filterCount"></div>
+        <div class="col-md-2 text-md-end" id="filterCount"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Seleção acumulada: a seleção sobrevive à troca de filtro (os cartões
+       escondidos continuam marcados e entram no PDF), mas isso era invisível
+       pra quem usa. Esta barra mostra o total e dá como revisar e limpar. -->
+  <div class="alert alert-light border align-items-center gap-2 py-2 mb-3" id="barraSelecao"
+       style="display:none">
+    <i class="bi bi-check2-square text-success"></i>
+    <span class="small"><strong id="selTotal">0</strong> perfume(s) selecionado(s) no total</span>
+    <span class="small text-muted" id="selOcultos"></span>
+    <div class="ms-auto d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="btnVerSel" onclick="alternarVerSelecionados()">
+        Ver só os selecionados
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="limparSelecao()">Limpar</button>
     </div>
   </div>
 
@@ -156,21 +173,58 @@
 
 {% block scripts %}
 <script>
-function toggleCard(id) {
-  const chk = document.getElementById('chk_'+id);
-  const card = document.getElementById('card_'+id);
-  chk.checked = !chk.checked;
+function pinta(chk) {
+  const card = document.getElementById('card_' + chk.value);
   card.style.borderColor = chk.checked ? '#c9a96e' : 'transparent';
-  card.style.background = chk.checked ? '#fffdf8' : '';
+  card.style.background  = chk.checked ? '#fffdf8' : '';
 }
-function selectAll() {
+
+function toggleCard(id) {
+  const chk = document.getElementById('chk_' + id);
+  chk.checked = !chk.checked;
+  pinta(chk);
+  atualizarContagem();
+}
+
+// "Todos" marca o que está à vista — é o que permite ir somando marca a marca
+function marcarVisiveis() {
   document.querySelectorAll('.perfume-col').forEach(col => {
     if (col.style.display === 'none') return;
     const c = col.querySelector('.perfume-check');
-    c.checked = true;
-    document.getElementById('card_'+c.value).style.borderColor = '#c9a96e';
-    document.getElementById('card_'+c.value).style.background = '#fffdf8';
+    c.checked = true; pinta(c);
   });
+  atualizarContagem();
+}
+
+function limparSelecao() {
+  document.querySelectorAll('.perfume-check').forEach(c => { c.checked = false; pinta(c); });
+  if (verSoSelecionados) alternarVerSelecionados();
+  atualizarContagem();
+}
+
+let verSoSelecionados = false;
+function alternarVerSelecionados() {
+  verSoSelecionados = !verSoSelecionados;
+  const b = document.getElementById('btnVerSel');
+  b.textContent = verSoSelecionados ? 'Voltar aos filtros' : 'Ver só os selecionados';
+  b.classList.toggle('btn-outline-secondary', !verSoSelecionados);
+  b.classList.toggle('btn-secondary', verSoSelecionados);
+  filterGrid();
+}
+
+function atualizarContagem() {
+  const marcados = [...document.querySelectorAll('.perfume-check')].filter(c => c.checked);
+  const ocultos = marcados.filter(c => c.closest('.perfume-col').style.display === 'none').length;
+
+  document.getElementById('selTotal').textContent = marcados.length;
+  document.getElementById('barraSelecao').style.display = marcados.length ? 'flex' : 'none';
+  document.getElementById('selOcultos').textContent =
+    ocultos ? `— ${ocultos} fora do filtro atual, mas continuam na conta` : '';
+
+  const btn = document.getElementById('btnGerar');
+  btn.disabled = marcados.length === 0;
+  btn.innerHTML = '<i class="bi bi-printer me-1"></i>Gerar PDF / Imprimir'
+                + (marcados.length ? ` (${marcados.length})` : '');
 }
 
 let currentStyle = '';
@@ -179,14 +233,20 @@ function filterGrid() {
   const brand = document.getElementById('brandFilter').value;
   let visible = 0;
   document.querySelectorAll('.perfume-col').forEach(col => {
-    const styleOk = !currentStyle || col.dataset.style === currentStyle;
-    const brandOk = !brand || col.dataset.brand === brand;
-    const batchOk = !currentBatch || col.dataset.batch === currentBatch;
-    const show = styleOk && brandOk && batchOk;
+    let show;
+    if (verSoSelecionados) {
+      show = col.querySelector('.perfume-check').checked;
+    } else {
+      show = (!currentStyle || col.dataset.style === currentStyle)
+          && (!brand        || col.dataset.brand === brand)
+          && (!currentBatch || col.dataset.batch === currentBatch);
+    }
     col.style.display = show ? '' : 'none';
     if (show) visible++;
   });
-  document.getElementById('filterCount').textContent = `${visible} perfume(s) visível(is)`;
+  document.getElementById('filterCount').innerHTML =
+    `<span class="small text-muted">${visible} à vista</span>`;
+  atualizarContagem();
 }
 
 function wireTabs(containerId, attr, onPick) {
