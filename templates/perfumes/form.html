@@ -44,7 +44,7 @@
             <div class="col-md-4">
               <label class="form-label fw-semibold">Estilo</label>
               <select name="style" class="form-select">
-                {% for st in ['Design','Árabe'] %}
+                {% for st in ['Design','Árabe','Nicho'] %}
                 <option value="{{ st }}" {{ 'selected' if perfume and perfume.style==st or (not perfume and st=='Design') }}>{{ st }}</option>
                 {% endfor %}
               </select>
