@@ -143,6 +143,12 @@ def run(dry=False, alinhar=False):
             "photo_filename, batch) VALUES (?,?,?,?,?,?,?)",
             (brand_id, nome, conc, genero, estilo, foto, LOTE))
         pid = cur.lastrowid
+        # O que acabou de ser criado nao pode ser candidato pro resto da
+        # lista. A Matiere Premiere tem dois 'Vanilla Powder', um EDP e um
+        # Extrait: sem isto, o Extrait encontrava o EDP cadastrado dois
+        # itens antes, casava com ele e nunca entrava. No modo teste o
+        # problema nao aparecia, porque la nada e gravado.
+        usados.add(pid)
         cur.execute(
             "INSERT INTO bottles (perfume_id, volume_ml, cost_price, remaining_ml, notes) "
             "VALUES (?,100,100,100,'Frasco padrao')", (pid,))
