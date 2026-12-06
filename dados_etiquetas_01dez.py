@@ -147,6 +147,9 @@ PERFUMES = [
     ("81490",  "Sospiro Perfumes",       "Dolce Melodia",                  "EDP",        "Unissex",   "Design", True),
     ("70388",  "Nishane",                "Favonius",                       "Extrait",    "Unissex",   "Design", False),
     ("102273", "Gritti",                 "Pomelo Assoluto",                "EDP",        "Unissex",   "Design", True),
+    # a placa do frasco diz 'Gritti Prive', linha que e Extrait — mas a
+    # concentracao nao esta impressa, entao vale conferir na caixa
+    ("63736",  "Gritti",                 "Rialto",                         "Extrait",    "Unissex",   "Design", True),
     ("104538", "Xerjoff",                "Duran Duran NeoRio",             "EDP",        "Unissex",   "Design", True),
     ("118749", "Xerjoff",                "Torino25",                       "EDP",        "Unissex",   "Design", False),
     ("55156",  "Xerjoff",                "Accento",                        "EDP",        "Unissex",   "Design", False),
