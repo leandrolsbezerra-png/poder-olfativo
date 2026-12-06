@@ -29,11 +29,45 @@ DB = os.path.join(HERE, 'estoque.db')
 FOTOS = os.path.join(HERE, 'static', 'perfume_photos')
 
 sys.path.insert(0, HERE)
-from add_novas_etiquetas import migrar, preco_por_ml, resolver_marca
-from cadastrar_etiquetas_19nov import achar_igual, achar_parecido, irmas
+from add_novas_etiquetas import chave, migrar, preco_por_ml, resolver_marca
+from cadastrar_etiquetas_19nov import (CONCENTRACAO, achar_igual,
+                                       achar_parecido, irmas, palavras)
 from dados_etiquetas_01dez import LOTE, PERFUMES, nome_foto
 
 EXTENSOES = ('.jpg', '.jpeg', '.png', '.webp', '.avif')
+
+
+def achar_parecido_estrito(cur, ids, nome, casa, conc, usados):
+    """achar_parecido, sem deixar 'Parfum' e 'Extrait' no fim do nome
+    passarem por simples notacao de concentracao.
+
+    O motor de 19/11 trata '212 Men' e '212 Men Parfum' como o mesmo
+    perfume escrito de dois jeitos. A regra existe pra casar 'Hero' com
+    'Hero EDP', e ali esta certa. Mas a Carolina Herrera tem os dois de
+    verdade: o 212 Men antigo e o 212 Men Parfum, que e outro produto.
+    Casar os dois renomearia o antigo, levando junto frascos e historico,
+    e o novo nunca seria cadastrado. Mesma coisa com o 'Blue Talisman' e o
+    'Blue Talisman Extrait' da Ex Nihilo.
+
+    Entao, quando a unica diferenca entre os nomes e uma concentracao, a
+    coluna concentracao tem que bater tambem. Se ela estiver vazia no
+    sistema nao da pra decidir, e o item vai pra conferencia a mao em vez
+    de ser casado ou duplicado no chute.
+    """
+    achado, empatados = achar_parecido(cur, ids, nome, casa, usados)
+    if achado is None:
+        return achado, empatados
+
+    dif = set(palavras(achado['name'])) ^ set(palavras(nome))
+    if not dif or not all(p in CONCENTRACAO for p in dif):
+        return achado, empatados          # a diferenca nao e so concentracao
+
+    no_sistema = chave(achado['concentration'] or '')
+    if not no_sistema:
+        return None, [achado]             # sem dado pra decidir: conferir
+    if no_sistema != chave(conc or ''):
+        return None, []                   # produtos diferentes: cadastra
+    return achado, empatados
 
 
 def foto_no_disco(marca, nome, conc):
@@ -82,7 +116,7 @@ def run(dry=False, alinhar=False):
 
     # PASSADA 2 — o que sobrou: o mesmo perfume escrito de outro jeito
     for casa, nome, conc, genero, estilo, brand_id, ids in pendentes:
-        achado, empatados = achar_parecido(cur, ids, nome, casa, usados)
+        achado, empatados = achar_parecido_estrito(cur, ids, nome, casa, conc, usados)
 
         if empatados:
             ambiguos.append((casa, nome, empatados))
