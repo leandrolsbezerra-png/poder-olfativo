@@ -69,8 +69,8 @@
           <button type="submit" class="btn btn-primary flex-grow-1" id="btnGerar">
             <i class="bi bi-printer me-1"></i>Gerar PDF / Imprimir
           </button>
-          <button type="button" class="btn btn-outline-secondary" onclick="marcarVisiveis()"
-                  title="Marca todos os perfumes que estão aparecendo agora">Todos</button>
+          <button type="button" class="btn btn-outline-secondary text-nowrap" onclick="marcarVisiveis()"
+                  title="Marca o que está na tela agora, já cruzando todos os filtros">À vista</button>
         </div>
       </div>
     </div>
@@ -79,7 +79,13 @@
   <!-- Filtros -->
   <div class="card mb-3">
     <div class="card-body py-2">
-      <div class="row g-3 align-items-end">
+      <!-- Cada filtro tem o seu botao de marcar. Ele marca o grupo INTEIRO
+           daquele filtro, nao o cruzamento com os outros: na marca Rasasi
+           ele pega as 22 Rasasi mesmo que o filtro de lote esteja em outro
+           lote. E o jeito de ir juntando marca a marca, que e como a
+           separacao pra grafica e feita na pratica. A conta aparece no
+           proprio botao, antes do clique. -->
+      <div class="row g-3 align-items-start">
         <div class="col-md-3">
           <label class="form-label small fw-semibold mb-1">Filtrar por estilo</label>
           <div class="d-flex gap-2 flex-wrap" id="styleTabs">
@@ -88,6 +94,8 @@
             <button type="button" class="btn btn-sm btn-outline-secondary" data-style="Árabe">Árabe</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-style="Nicho">Nicho</button>
           </div>
+          <button type="button" class="btn btn-sm btn-outline-success w-100 mt-2"
+                  id="btnMarcarStyle" onclick="marcarGrupo('style')"></button>
         </div>
         {% if batches %}
         <div class="col-md-4">
@@ -100,6 +108,8 @@
             </button>
             {% endfor %}
           </div>
+          <button type="button" class="btn btn-sm btn-outline-success w-100 mt-2"
+                  id="btnMarcarBatch" onclick="marcarGrupo('batch')"></button>
         </div>
         {% endif %}
         <div class="col-md-3">
@@ -110,6 +120,8 @@
             <option value="{{ b.id }}">{{ b.name }}</option>
             {% endfor %}
           </select>
+          <button type="button" class="btn btn-sm btn-outline-success w-100 mt-2"
+                  id="btnMarcarBrand" onclick="marcarGrupo('brand')"></button>
         </div>
         <div class="col-md-2 text-md-end" id="filterCount"></div>
       </div>
@@ -187,7 +199,57 @@ function toggleCard(id) {
   atualizarContagem();
 }
 
-// "Todos" marca o que está à vista — é o que permite ir somando marca a marca
+// ─── marcar o grupo inteiro de um filtro ───
+// 'style' | 'batch' | 'brand'. Olha só a dimensão pedida e ignora as outras:
+// clicar em "marcar a Rasasi" pega as 22 Rasasi mesmo que o filtro de lote
+// esteja em outro lote. Com o filtro em "todos", marca a base inteira.
+const GRUPOS = {
+  style: { botao: 'btnMarcarStyle', tudo: 'todos os estilos' },
+  batch: { botao: 'btnMarcarBatch', tudo: 'todos os lotes'   },
+  brand: { botao: 'btnMarcarBrand', tudo: 'todas as marcas'  },
+};
+
+function valorDoGrupo(dim) {
+  if (dim === 'style') return currentStyle;
+  if (dim === 'batch') return currentBatch;
+  return document.getElementById('brandFilter').value;
+}
+
+// o nome que vai no botão. Na marca, o id não serve: pega o texto da opção.
+function nomeDoGrupo(dim) {
+  if (dim !== 'brand') return valorDoGrupo(dim);
+  const sel = document.getElementById('brandFilter');
+  return sel.value ? sel.options[sel.selectedIndex].text : '';
+}
+
+function colunasDoGrupo(dim) {
+  const v = valorDoGrupo(dim);
+  return [...document.querySelectorAll('.perfume-col')]
+    .filter(col => !v || col.dataset[dim] === v);
+}
+
+function marcarGrupo(dim) {
+  colunasDoGrupo(dim).forEach(col => {
+    const c = col.querySelector('.perfume-check');
+    c.checked = true; pinta(c);
+  });
+  atualizarContagem();
+}
+
+// a conta aparece no botão antes do clique, pra não marcar 400 sem querer
+function atualizarBotoesGrupo() {
+  for (const [dim, g] of Object.entries(GRUPOS)) {
+    const btn = document.getElementById(g.botao);
+    if (!btn) continue;
+    const n = colunasDoGrupo(dim).length;
+    const nome = nomeDoGrupo(dim);
+    btn.innerHTML = '<i class="bi bi-check2-square me-1"></i>Marcar '
+                  + (nome || g.tudo) + ` (${n})`;
+    btn.disabled = n === 0;
+  }
+}
+
+// "À vista" marca o cruzamento dos filtros — o que está na tela agora
 function marcarVisiveis() {
   document.querySelectorAll('.perfume-col').forEach(col => {
     if (col.style.display === 'none') return;
@@ -247,6 +309,7 @@ function filterGrid() {
   });
   document.getElementById('filterCount').innerHTML =
     `<span class="small text-muted">${visible} à vista</span>`;
+  atualizarBotoesGrupo();
   atualizarContagem();
 }
 
