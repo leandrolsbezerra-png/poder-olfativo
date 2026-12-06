@@ -98,7 +98,15 @@ def resolver_marca(cur, marca, criadas, avisos, dry):
 
 def preco_por_ml(cur, custo=100.0, volume=100.0):
     cur.execute("SELECT key, value FROM group_settings")
-    settings = {r[0]: float(r[1] or 0) for r in cur.fetchall()}
+    # A tabela guarda tambem valor que nao e numero: o ID do cliente do
+    # Google Drive mora aqui. Converter tudo em float quebrava com ele.
+    # Aqui so interessam as chaves numericas; o resto passa batido.
+    settings = {}
+    for _r in cur.fetchall():
+        try:
+            settings[_r[0]] = float(_r[1] or 0)
+        except (TypeError, ValueError):
+            continue
     cur.execute("SELECT pct FROM group_indirect_costs WHERE active=1")
     indiretos = sum(r[0] for r in cur.fetchall())
     total = indiretos + settings.get('net_margin_pct', 40)

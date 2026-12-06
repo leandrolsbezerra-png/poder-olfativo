@@ -11,7 +11,15 @@ DB = os.path.join(os.path.dirname(__file__), 'estoque.db')
 def get_denom(cur):
     """Lê margem e custos indiretos e devolve o denominador de precificação."""
     cur.execute("SELECT key, value FROM group_settings")
-    settings = {r[0]: float(r[1] or 0) for r in cur.fetchall()}
+    # A tabela guarda tambem valor que nao e numero: o ID do cliente do
+    # Google Drive mora aqui. Converter tudo em float quebrava com ele.
+    # Aqui so interessam as chaves numericas; o resto passa batido.
+    settings = {}
+    for _r in cur.fetchall():
+        try:
+            settings[_r[0]] = float(_r[1] or 0)
+        except (TypeError, ValueError):
+            continue
     net_margin_pct = settings.get('net_margin_pct', 40)
 
     cur.execute("SELECT pct FROM group_indirect_costs WHERE active=1")

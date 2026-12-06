@@ -17,7 +17,15 @@ else:
     pid = cur.lastrowid
 
     cur.execute("SELECT key, value FROM group_settings")
-    settings = {r['key']: float(r['value'] or 0) for r in cur.fetchall()}
+    # A tabela guarda tambem valor que nao e numero: o ID do cliente do
+    # Google Drive mora aqui. Converter tudo em float quebrava com ele.
+    # Aqui so interessam as chaves numericas; o resto passa batido.
+    settings = {}
+    for _r in cur.fetchall():
+        try:
+            settings[_r[0]] = float(_r[1] or 0)
+        except (TypeError, ValueError):
+            continue
     cur.execute("SELECT pct FROM group_indirect_costs WHERE active=1")
     indirect = sum(r['pct'] for r in cur.fetchall())
     denom = (100 - indirect - settings.get('net_margin_pct', 40)) / 100
