@@ -432,6 +432,81 @@
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script>
+
+// ───────── Congelar o texto antes de exportar (conserto do Safari) ─────────
+// O html2canvas mede cada palavra com Range.getClientRects(). No Safari esse
+// metodo ignora os espacos, entao cada palavra sai desenhada um pouco a
+// esquerda da anterior e o erro vai somando: 'God of Fire' virou 'GodofFire'
+// com as letras montadas, e 'O longinquo, ao alcance.' perdeu espacos e
+// pontuacao. No Chrome o mesmo codigo sai certo.
+// A saida e nao deixar o html2canvas recalcular nada. No clone que vai pra
+// captura: as quebras de linha que o navegador JA decidiu viram <br> fixos,
+// e os espacos viram espaco inquebravel (\u00A0), que o Safari mede certo
+// porque nao e colapsavel.
+const NB = '\u00A0';
+
+// Em quais linhas o navegador quebrou este texto, de verdade.
+function linhasDe(el) {
+  const no = el.firstChild;
+  if (!no || no.nodeType !== Node.TEXT_NODE) return null;
+  const faixa = document.createRange();
+  const linhas = [];
+  let topo = null, i = 0;
+  for (const pedaco of no.nodeValue.split(/(\s+)/)) {
+    const ini = i;
+    i += pedaco.length;
+    if (!pedaco.trim()) continue;
+    faixa.setStart(no, ini);
+    faixa.setEnd(no, ini + pedaco.length);
+    const t = faixa.getBoundingClientRect().top;
+    if (topo === null || Math.abs(t - topo) > 0.5) { linhas.push([]); topo = t; }
+    linhas[linhas.length - 1].push(pedaco);
+  }
+  return linhas.map(l => l.join(NB));
+}
+
+function congelarTexto(original, clone) {
+  // o nome do perfume e o unico que quebra sozinho: vira <br> fixo
+  const oNome = original.querySelector('.po-name');
+  const cNome = clone.querySelector('.po-name');
+  if (oNome && cNome) {
+    const linhas = linhasDe(oNome);
+    if (linhas && linhas.length) {
+      const filhos = [];
+      linhas.forEach((linha, k) => {
+        if (k) filhos.push(document.createElement('br'));
+        filhos.push(document.createTextNode(linha));
+      });
+      cNome.replaceChildren(...filhos);
+    }
+  }
+  // o resto ja tem <br> escrito no HTML ou e nowrap: basta o espaco firme
+  clone.querySelectorAll('.po-tagline, .po-decant, .po-casa, .po-handle, .po-vol-label')
+    .forEach(el => {
+      const andador = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = andador.nextNode())) n.nodeValue = n.nodeValue.replace(/ /g, NB);
+    });
+}
+
+// Clona a etiqueta pra capturar fora do grid, ja com o texto congelado.
+// O tamanho vem do CSS do grid, que nao existe fora dele — por isso a
+// largura/altura reais (em px) sao fixadas no clone, senao ele estica.
+function clonarParaExportar(el) {
+  const rect = el.getBoundingClientRect();
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'position:fixed;left:-9999px;top:0;display:inline-block;';
+  const clone = el.cloneNode(true);
+  clone.style.margin = '0';
+  clone.style.width = rect.width + 'px';
+  clone.style.height = rect.height + 'px';
+  clone.style.flex = 'none';
+  congelarTexto(el, clone);
+  wrapper.appendChild(clone);
+  document.body.appendChild(wrapper);
+  return wrapper;
+}
+
 // ── Nome do perfume: busca continua do maior corpo que ainda cabe ──
 // Antes isso era uma escada de quatro degraus fixos (8,1 / 7,3 / 6,1 /
 // 4,85pt), herdada do arquivo da gráfica. Escada tem dois defeitos: entre
@@ -596,8 +671,12 @@ async function salvarPDF() {
       x = MARGIN; y = MARGIN;
     }
 
+    // O PDF sofria do mesmo defeito do PNG no Safari: capturava a etiqueta
+    // viva e deixava o html2canvas remedir as palavras. Agora vai pelo mesmo
+    // clone congelado.
+    const wrapper = clonarParaExportar(labels[i]);
     try {
-      const canvas = await html2canvas(labels[i], {
+      const canvas = await html2canvas(wrapper, {
         scale: SCALE,
         useCORS: true,
         allowTaint: true,
@@ -608,6 +687,7 @@ async function salvarPDF() {
       doc.addImage(canvas.toDataURL('image/png', 1.0), 'PNG', x, y, lw, lh, undefined, 'NONE');
       x += lw + GAP;
     } catch(e) { console.error(e); }
+    finally { document.body.removeChild(wrapper); }
   }
 
   doc.save(`PO_etiquetas_{{ label_w }}x{{ label_h }}mm.pdf`);
@@ -643,19 +723,7 @@ async function paraCadaEtiquetaPng(aoGerar) {
   for (let i = 0; i < unicos.length; i++) {
     const nome = unicos[i].dataset.pname || `etiqueta_${i+1}`;
     const seguro = nome.replace(/[^\w\sÀ-ɏ-]/g,'').trim().replace(/\s+/g,'_');
-    // Clona a etiqueta pra capturar fora do grid. O tamanho vem do CSS do
-    // grid, que não existe fora dele — por isso a largura/altura reais (em px)
-    // são fixadas no clone, senão ele estica.
-    const rect = unicos[i].getBoundingClientRect();
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'position:fixed;left:-9999px;top:0;display:inline-block;';
-    const clone = unicos[i].cloneNode(true);
-    clone.style.margin = '0';
-    clone.style.width = rect.width + 'px';
-    clone.style.height = rect.height + 'px';
-    clone.style.flex = 'none';
-    wrapper.appendChild(clone);
-    document.body.appendChild(wrapper);
+    const wrapper = clonarParaExportar(unicos[i]);
     try {
       const canvas = await html2canvas(wrapper, {
         scale: SCALE, useCORS: true, allowTaint: true,
