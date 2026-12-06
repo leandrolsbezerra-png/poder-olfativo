@@ -82,6 +82,8 @@ PERFUMES = [
     ("136650", "Lattafa",                "Fahad",                          "EDP",        "Masculino", "Árabe",  True),
     ("119987", "Lattafa",                "Musamam Black Intense",          "EDP",        "Unissex",   "Árabe",  True),
     ("92423",  "Lattafa",                "Art of Arabia I",                "EDP",        "Unissex",   "Árabe",  True),
+    ("146528", "Lattafa",                "Asad Polar",                     "EDP",        "Masculino", "Árabe",  True),
+    ("143928", "Lattafa",                "Khamrah Mira",                   "EDP",        "Feminino",  "Árabe",  True),
     ("",       "Lattafa",                "Opulent Milano",                 "EDP",        "Unissex",   "Árabe",  True),
 
     # ─────────────── Arabiyat Prestige ───────────────
