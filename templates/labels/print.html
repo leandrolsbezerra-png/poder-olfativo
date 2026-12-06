@@ -188,6 +188,13 @@
       --po-footer:#0f2238; --po-footer-top:transparent;
     }
 
+    /* O Safari aumenta o corpo do texto por conta propria ('font boosting')
+       dentro do iframe que o html2canvas monta pra capturar. As posicoes
+       continuam as certas e so as letras crescem — e por isso que no PNG
+       'Club de Nuit' saia com as palavras montadas e o @poderolfativo
+       cortado na borda. Isto aqui tira essa decisao do navegador. */
+    .label.po, .label.po * { -webkit-text-size-adjust:none; text-size-adjust:none; }
+
     /* moldura fina — fica a 0,85mm do corte e faz parte do desenho */
     .po-frame { position:absolute; left:.92mm; top:.91mm; width:43.86mm; height:19.26mm;
                 border:.13mm solid var(--po-line); border-radius:.83mm; }
@@ -487,6 +494,23 @@ function congelarTexto(original, clone) {
       let n;
       while ((n = andador.nextNode())) n.nodeValue = n.nodeValue.replace(/ /g, NB);
     });
+
+  // Cinto e suspensorio contra o font boosting: o CSS acima ja manda o
+  // Safari nao inflar, mas o corpo tambem vai escrito em px no clone, lido
+  // do que esta de fato na tela. A folha de estilo usa pt; aqui vira px
+  // medido, entao nao sobra nada pro navegador reinterpretar.
+  const TEXTOS = '.po-name,.po-tagline,.po-decant,.po-casa,.po-handle,.po-vol-label,.po-ml';
+  const naTela = original.querySelectorAll(TEXTOS);
+  const noClone = clone.querySelectorAll(TEXTOS);
+  naTela.forEach((o, i) => {
+    const c = noClone[i];
+    if (!c) return;
+    const cs = getComputedStyle(o);
+    c.style.fontSize = cs.fontSize;          // ja vem resolvido em px
+    c.style.lineHeight = cs.lineHeight;
+    c.style.letterSpacing = cs.letterSpacing;
+    c.style.textIndent = cs.textIndent;
+  });
 }
 
 // Clona a etiqueta pra capturar fora do grid, ja com o texto congelado.
