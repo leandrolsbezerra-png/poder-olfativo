@@ -57,7 +57,7 @@ MARCAS_NICHO = [
     'Le Labo', 'Maison Crivelli', 'Maison Francis Kurkdjian', 'Mancera',
     'Matière Première', 'Memo Paris', 'Mes Bisous', 'Montale', 'Nishane',
     'Parfums de Marly', 'Roja Parfums', 'Sospiro Perfumes',
-    'Stéphane Humbert Lucas 777', 'Xerjoff',
+    'Stéphane Humbert Lucas 777', 'Tiziana Terenzi', 'Xerjoff',
 ]
 
 # ───────────────────────── design ─────────────────────────
